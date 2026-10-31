@@ -1,0 +1,96 @@
+name: CI
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: 3.x
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
+        with:
+          go-version-file: go.mod
+      - uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
+        with:
+          go-version-file: go.mod
+      - run: go test -coverprofile=coverage.txt -v -race ./...
+      - run: go tool cover -func=coverage.txt
+
+  # The provider against Poweradmin and PowerDNS, checked with DNS queries.
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        poweradmin-version:
+          - v4.5.0
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
+        with:
+          go-version-file: go.mod
+      - name: Install PowerDNS and PHP
+        run: &install-pdns |
+          # keep the packaged pdns service from starting on port 53
+          printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d > /dev/null
+          sudo chmod +x /usr/sbin/policy-rc.d
+          sudo apt-get update -q
+          sudo apt-get install -y -q pdns-server pdns-backend-sqlite3 \
+            php-cli php-sqlite3 php-intl php-mbstring php-xml bind9-dnsutils
+      - name: Run the end-to-end test
+        run: make test-e2e
+        env:
+          POWERADMIN_VERSION: ${{ matrix.poweradmin-version }}
+      - name: Logs
+        if: failure()
+        run: tail -n 100 _e2e/*.log
+
+  # ExternalDNS from its Helm chart with the webhook as sidecar, in kind.
+  kind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - name: Install PowerDNS and PHP
+        run: *install-pdns
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v4.3.1
+      - uses: helm/kind-action@1544676c07bb3570fcb70166beaa07c4528fd4aa # v1.15.1
+      - name: Start Poweradmin and PowerDNS
+        run: E2E_DIR=_e2e PA_LISTEN=0.0.0.0 hack/e2e/up.sh
+      - name: Build the image and load it into kind
+        run: |
+          make image TAG=ci
+          kind load docker-image ghcr.io/contentways/external-dns-poweradmin-webhook:ci --name chart-testing
+      - name: Install ExternalDNS and publish a Service
+        run: |
+          set -a && . _e2e/env && set +a
+          # pods reach the runner through the gateway of the kind network
+          gateway="$(docker network inspect kind -f '{{range .IPAM.Config}}{{.Gateway}} {{end}}' | tr ' ' '\n' | grep -m1 -E '^[0-9.]+$')"
+          POWERADMIN_CLUSTER_URL="http://$gateway:8080" TAG=ci hack/e2e/kind.sh
+      - name: Logs
+        if: failure()
+        run: tail -n 100 _e2e/*.log
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
