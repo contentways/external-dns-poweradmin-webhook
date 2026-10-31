@@ -1,0 +1,56 @@
+# Values for the ExternalDNS Helm chart (https://kubernetes-sigs.github.io/external-dns/,
+# chart 1.23 or later) that run the Poweradmin webhook as a sidecar.
+#
+# The API key comes from a Secret in the release namespace:
+#   kubectl -n external-dns create secret generic poweradmin-api-key --from-literal=api-key=...
+# Give the key access to the managed zones only.
+provider:
+  name: webhook
+  webhook:
+    image:
+      repository: ghcr.io/contentways/external-dns-poweradmin-webhook
+      tag: 0.1.0 # x-releaser-pleaser-version
+    env:
+      - name: POWERADMIN_URL
+        value: https://dns.example.com
+      - name: POWERADMIN_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: poweradmin-api-key
+            key: api-key
+      # Zones to manage; keep in sync with domainFilters below.
+      - name: DOMAIN_FILTER
+        value: example.com
+      # Log the changes instead of applying them until the plan looks right.
+      - name: DRY_RUN
+        value: "true"
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    # /readyz also checks that Poweradmin accepts the API key.
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: http-webhook
+
+domainFilters:
+  - example.com
+sources:
+  - service
+  - ingress
+# Only touch records whose TXT ownership record carries this ID.
+registry: txt
+txtOwnerId: my-cluster
+# upsert-only never deletes; switch to sync once the logs look right.
+policy: upsert-only
