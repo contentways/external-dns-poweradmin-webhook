@@ -177,6 +177,9 @@ func (p *Provider) apply(ctx context.Context, zones []zone, action string, ep *e
 	if !supportedTypes[recordType] {
 		return fmt.Errorf("%s %s: record type is not supported", name, recordType)
 	}
+	if !p.filter.Match(name) {
+		return fmt.Errorf("%s %s: name is outside the domain filter", name, recordType)
+	}
 	z, ok := zoneFor(zones, name)
 	if !ok {
 		return fmt.Errorf("%s %s: no managed Poweradmin zone contains the name", name, recordType)
@@ -277,7 +280,9 @@ func (p *Provider) managedZones(ctx context.Context) ([]zone, error) {
 	zones := []zone{}
 	for _, z := range all {
 		name := normalize(z.Name)
-		if p.filter.Match(name) {
+		// MatchParent keeps the zone example.com for DOMAIN_FILTER=sub.example.com;
+		// Records and ApplyChanges still only see names below the filter.
+		if p.filter.Match(name) || p.filter.MatchParent(name) {
 			zones = append(zones, zone{id: z.ID, name: name})
 		}
 	}

@@ -124,6 +124,44 @@ func TestRecordsDomainFilter(t *testing.T) {
 	}
 }
 
+func TestSubdomainFilter(t *testing.T) {
+	f := fakeapi.New(t, "example.com", "example.org")
+	f.Seed(1, fakeapi.RRSet{Name: "a.example.com", Type: "A", TTL: 60, Records: []fakeapi.Record{rec("192.0.2.1")}})
+	f.Seed(1, fakeapi.RRSet{Name: "a.sub.example.com", Type: "A", TTL: 60, Records: []fakeapi.Record{rec("192.0.2.2")}})
+
+	p := newProvider(t, f, Options{DomainFilter: []string{"sub.example.com"}})
+	eps, err := p.Records(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(eps) != 1 || eps[0].DNSName != "a.sub.example.com" {
+		t.Errorf("got %v, want only a.sub.example.com", eps)
+	}
+	if f.CallCount("GET rrsets") != 1 {
+		t.Errorf("listed %d zones' records, want only example.com", f.CallCount("GET rrsets"))
+	}
+
+	err = p.ApplyChanges(context.Background(), &plan.Changes{Create: []*endpoint.Endpoint{
+		endpoint.NewEndpointWithTTL("b.sub.example.com", "A", 60, "192.0.2.3"),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := f.Get(1, "b.sub.example.com", "A"); !ok {
+		t.Error("b.sub.example.com was not created in example.com")
+	}
+
+	err = p.ApplyChanges(context.Background(), &plan.Changes{Delete: []*endpoint.Endpoint{
+		endpoint.NewEndpointWithTTL("a.example.com", "A", 60, "192.0.2.1"),
+	}})
+	if err == nil || !strings.Contains(err.Error(), "outside the domain filter") {
+		t.Errorf("err = %v, want a domain filter error", err)
+	}
+	if _, ok := f.Get(1, "a.example.com", "A"); !ok {
+		t.Error("a.example.com outside the filter was deleted")
+	}
+}
+
 func TestGetDomainFilterFromZones(t *testing.T) {
 	f := fakeapi.New(t, "example.org", "example.com")
 	df := newProvider(t, f, Options{ExcludeDomains: []string{"internal.example.com"}}).GetDomainFilter().(*endpoint.DomainFilter)
