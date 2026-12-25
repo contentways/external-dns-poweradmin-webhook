@@ -7,19 +7,46 @@ on:
       - edited
       - labeled
       - unlabeled
+permissions: {}
 concurrency:
   group: releaser-pleaser
   cancel-in-progress: true
 jobs:
   releaser-pleaser:
     if: github.repository == 'contentways/external-dns-poweradmin-webhook'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: releaser-pleaser
         uses: apricote/releaser-pleaser@a1ce9493fd3f3abe60f22c37249d257bc10081dc # v0.8.0
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ github.token }}
           owner: Contentways
           repo: external-dns-poweradmin-webhook
           # the image tag in the example values follows the release
           extra-files: deploy/external-dns-values.yaml
+
+  publish-release:
+    needs: releaser-pleaser
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      # GITHUB_TOKEN tag pushes do not trigger the push workflow.
+      - name: Dispatch the image build for release tags on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" \
+            --jq '.[] | select(.commit.sha == env.GITHUB_SHA) | .name')
+          while IFS= read -r tag; do
+            if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.+-]+)?$ ]]; then
+              gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+            fi
+          done <<< "$tags"
