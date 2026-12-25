@@ -68,8 +68,9 @@ func load(getenv func(string) string) (Config, error) {
 		HealthAddress:  orDefault(getenv("HEALTH_ADDRESS"), ":8080"),
 		LogFormat:      strings.ToLower(orDefault(getenv("LOG_FORMAT"), "text")),
 		Timeout:        30 * time.Second,
-		DefaultTTL:     300,
+		DefaultTTL:     60,
 		ZoneCacheTTL:   5 * time.Minute,
+		DryRun:         true,
 	}
 
 	var errs []error
