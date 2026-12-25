@@ -60,6 +60,8 @@ provider:
             key: api-key
       - name: DOMAIN_FILTER
         value: $POWERADMIN_ZONE
+      - name: DRY_RUN
+        value: "false"
       - name: LOG_LEVEL
         value: debug
 domainFilters:

@@ -27,12 +27,13 @@ func TestLoadDefaults(t *testing.T) {
 		BaseURL:        "https://dns.example.com",
 		APIKey:         "key",
 		Timeout:        30 * time.Second,
-		DefaultTTL:     300,
+		DefaultTTL:     60,
 		ZoneCacheTTL:   5 * time.Minute,
 		WebhookAddress: "127.0.0.1:8888",
 		HealthAddress:  ":8080",
 		LogLevel:       slog.LevelInfo,
 		LogFormat:      "text",
+		DryRun:         true,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v\nwant %+v", cfg, want)

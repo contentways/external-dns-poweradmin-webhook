@@ -71,6 +71,14 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Logger:         log,
 	})
 
+	if !cfg.DryRun {
+		log.Warn(
+			"DNS write operations are enabled",
+			"dryRun", false,
+			"message", "ExternalDNS --dry-run is not propagated to this Webhook",
+		)
+	}
+
 	log.Info("starting external-dns-poweradmin-webhook", "version", version, "poweradmin", cfg.BaseURL,
 		"domainFilter", cfg.DomainFilter, "excludeDomains", cfg.ExcludeDomains, "dryRun", cfg.DryRun)
 
