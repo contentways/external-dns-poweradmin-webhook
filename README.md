@@ -24,34 +24,61 @@ stores them like any other record. Records without such an ownership record are 
 
 ## Installation
 
-1. Create an API key in Poweradmin with access to the zones ExternalDNS should manage, and
-   store it in the namespace of ExternalDNS:
+The ExternalDNS chart installs both containers in one Pod. The values file below selects
+`provider.name: webhook` and supplies the Poweradmin sidecar image and configuration.
+You only need one Helm release.
+
+1. For a new installation, create the namespace and store a Poweradmin API key with access
+   to the managed zones. Use a file containing only the key, without a trailing newline.
 
    ```sh
    kubectl create namespace external-dns
-   kubectl -n external-dns create secret generic poweradmin-api-key --from-literal=api-key=...
+   kubectl -n external-dns create secret generic poweradmin-api-key \
+     --from-file=api-key=/path/to/poweradmin-api-key
    ```
 
-2. Install ExternalDNS (chart 1.23 or later) with [`deploy/external-dns-values.yaml`](deploy/external-dns-values.yaml)
-   as a starting point; set the Poweradmin URL, the zones and `txtOwnerId`:
+2. Download the [example values](deploy/external-dns-values.yaml) into a new working directory.
 
    ```sh
-   helm install external-dns external-dns --repo https://kubernetes-sigs.github.io/external-dns/ \
-     --namespace external-dns -f external-dns-values.yaml
+   curl -fsSL https://raw.githubusercontent.com/contentways/external-dns-poweradmin-webhook/v1.0.0/deploy/external-dns-values.yaml \
+     -o external-dns-values.yaml
    ```
 
-3. The example starts with `DRY_RUN=true` and `policy: upsert-only`. Check the webhook log
-   (`kubectl -n external-dns logs deploy/external-dns -c webhook`), then set `DRY_RUN` to
-   `false` and, once ExternalDNS should also delete records, `policy: sync`.
+   Edit `external-dns-values.yaml` before installing. Set `POWERADMIN_URL` without `/api`,
+   use the same zone in `DOMAIN_FILTER` and `domainFilters`, and choose a unique, stable
+   `txtOwnerId` for this controller. Keep the webhook's `DRY_RUN` set to `"true"` for now.
 
-4. Annotate a Service or Ingress. ExternalDNS 0.23 reads the `external-dns.kubernetes.io/`
-   prefix; the old `external-dns.alpha.kubernetes.io/` only with `--enable-legacy-annotation-prefix`.
+3. Install ExternalDNS with the Poweradmin webhook and verify both containers.
+
+   ```sh
+   helm upgrade --install external-dns external-dns \
+     --repo https://kubernetes-sigs.github.io/external-dns/ --version 1.24.0 \
+     --namespace external-dns -f external-dns-values.yaml --wait
+   kubectl -n external-dns get deployment external-dns \
+     -o 'custom-columns=CONTAINERS:.spec.template.spec.containers[*].name,IMAGES:.spec.template.spec.containers[*].image'
+   ```
+
+   Expect `external-dns` and `webhook`. The latter runs
+   `ghcr.io/contentways/external-dns-poweradmin-webhook`.
+
+4. Annotate a Service or Ingress with a hostname in your zone.
 
    ```yaml
    metadata:
      annotations:
        external-dns.kubernetes.io/hostname: app.example.com
    ```
+
+5. Check the planned changes before enabling DNS writes.
+
+   ```sh
+   kubectl -n external-dns logs deploy/external-dns -c external-dns
+   kubectl -n external-dns logs deploy/external-dns -c webhook
+   ```
+
+   Set the webhook's `DRY_RUN` to `"false"` in the values file and repeat the Helm command
+   from step 3. Keep `policy: upsert-only` for creates and updates. Switch to `sync` only
+   if ExternalDNS should also delete owned records when their source disappears.
 
 ## Configuration
 
