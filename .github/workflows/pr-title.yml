@@ -1,0 +1,21 @@
+name: PR title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the proposed squash commit title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        shell: bash
+        run: |
+          pattern='^(feat|fix|perf|revert|refactor|docs|test|build|ci|chore|style)(\([^)]+\))?!?: [^[:space:]].*$'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo '::error::Use a Conventional Commit title such as "feat: add metrics", "fix(dns): preserve TTL" or "ci: update checks".'
+            exit 1
+          fi
