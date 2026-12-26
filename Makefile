@@ -32,4 +32,26 @@ image:
 .PHONY: clean
 clean:
 	-E2E_DIR=$(E2E_DIR) hack/e2e/down.sh
-	rm -rf $(LOCALBIN) $(E2E_DIR)
+	rm -rf $(LOCALBIN) $(E2E_DIR) $(CHART)/charts .dist
+
+HELM ?= helm
+CHART ?= deploy/charts/external-dns-poweradmin-webhook
+READMEGEN ?= npx --yes @bitnami/readme-generator-for-helm@2
+
+.PHONY: chart-lint
+chart-lint: chart-deps
+	$(HELM) lint --strict deploy/charts/common
+	$(HELM) lint --strict $(CHART)
+
+.PHONY: chart-readme
+chart-readme:
+	$(READMEGEN) -v $(CHART)/values.yaml -r $(CHART)/README.md -s $(CHART)/values.schema.json
+	python3 hack/schema-overrides.py $(CHART)/values.schema.json $(CHART)/schema-overrides.json
+
+.PHONY: chart-deps
+chart-deps: export HELM_REPOSITORY_CONFIG := $(CURDIR)/.dist/repositories.yaml
+chart-deps: export HELM_REPOSITORY_CACHE := $(CURDIR)/.dist/cache
+chart-deps:
+	mkdir -p .dist/cache
+	$(HELM) repo add external-dns https://kubernetes-sigs.github.io/external-dns/ --force-update
+	$(HELM) dependency build --skip-refresh $(CHART)

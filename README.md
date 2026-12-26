@@ -24,9 +24,16 @@ stores them like any other record. Records without such an ownership record are 
 
 ## Installation
 
-The ExternalDNS chart installs both containers in one Pod. The values file below selects
-`provider.name: webhook` and supplies the Poweradmin sidecar image and configuration.
-You only need one Helm release.
+The [Poweradmin chart](deploy/charts/external-dns-poweradmin-webhook) bundles the official ExternalDNS
+chart and runs the webhook as its sidecar. Use one release per controller.
+The OCI package and the GitHub release archive are available starting with
+the first release containing this chart. To test from source, run
+`make chart-lint` and use `./deploy/charts/external-dns-poweradmin-webhook` as the chart path.
+
+For an existing upstream installation, keep the same release name, namespace,
+TXT owner ID and registry settings. Nest your existing overrides under
+`external-dns` and review the rendered resources before upgrading. The
+[standalone values](deploy/external-dns-values.yaml) still target the upstream chart.
 
 1. For a new installation, create the namespace and store a Poweradmin API key with access
    to the managed zones. Use a file containing only the key, without a trailing newline.
@@ -37,23 +44,23 @@ You only need one Helm release.
      --from-file=api-key=/path/to/poweradmin-api-key
    ```
 
-2. Download the [example values](deploy/external-dns-values.yaml) into a new working directory.
+2. Export the packaged defaults and edit the file before installing.
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/contentways/external-dns-poweradmin-webhook/v1.0.0/deploy/external-dns-values.yaml \
-     -o external-dns-values.yaml
+   chart=oci://ghcr.io/contentways/charts/external-dns-poweradmin-webhook
+   helm show values "$chart" > external-dns-values.yaml
    ```
 
-   Edit `external-dns-values.yaml` before installing. Set `POWERADMIN_URL` without `/api`,
-   use the same zone in `DOMAIN_FILTER` and `domainFilters`, and choose a unique, stable
-   `txtOwnerId` for this controller. Keep the webhook's `DRY_RUN` set to `"true"` for now.
+   Under `external-dns`, set `provider.webhook.env` with your `POWERADMIN_URL`
+   without `/api`, match `DOMAIN_FILTER` to `domainFilters`, and choose a unique
+   `txtOwnerId`. Keep `DRY_RUN` set to `"true"`. Remove the exported
+   `provider.webhook.image` block to follow the bundled image on future upgrades.
+   Helm replaces the entire environment list, including the Secret reference.
 
 3. Install ExternalDNS with the Poweradmin webhook and verify both containers.
 
    ```sh
-   helm upgrade --install external-dns external-dns \
-     --repo https://kubernetes-sigs.github.io/external-dns/ --version 1.24.0 \
-     --namespace external-dns -f external-dns-values.yaml --wait
+   helm upgrade --install external-dns "$chart" --namespace external-dns -f external-dns-values.yaml --wait
    kubectl -n external-dns get deployment external-dns \
      -o 'custom-columns=CONTAINERS:.spec.template.spec.containers[*].name,IMAGES:.spec.template.spec.containers[*].image'
    ```

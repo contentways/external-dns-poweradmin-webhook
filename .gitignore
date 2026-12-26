@@ -19,3 +19,6 @@ go.work.sum
 # Build and test output
 /bin/
 /_e2e/
+
+/deploy/charts/*/charts/
+/.dist/

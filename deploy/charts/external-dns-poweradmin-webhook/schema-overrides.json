@@ -1,0 +1,6 @@
+{
+  "external-dns.provider.webhook.env": {"items": {"type": "object", "required": ["name"]}},
+  "external-dns.provider.name": {"enum": ["webhook"]},
+  "external-dns.txtOwnerId": {"minLength": 1},
+  "external-dns.domainFilters": {"minItems": 1}
+}
