@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.1.0](https://github.com/contentways/external-dns-poweradmin-webhook/releases/tag/v1.1.0)
+
+### Features
+
+- guard DNS writes, expose metrics and update Poweradmin SDK and CI
+
 ## [v1.0.0](https://github.com/contentways/external-dns-poweradmin-webhook/releases/tag/v1.0.0)
 
 ### Features

@@ -9,7 +9,7 @@ provider:
   webhook:
     image:
       repository: ghcr.io/contentways/external-dns-poweradmin-webhook
-      tag: 1.0.0 # x-releaser-pleaser-version
+      tag: 1.1.0 # x-releaser-pleaser-version
     env:
       - name: POWERADMIN_URL
         value: https://dns.example.com
