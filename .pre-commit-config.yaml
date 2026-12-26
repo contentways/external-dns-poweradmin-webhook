@@ -11,6 +11,7 @@ repos:
       - id: destroyed-symlinks
       - id: check-json
       - id: check-yaml
+        exclude: ^deploy/charts/[^/]+/templates/
       - id: check-toml
       - id: check-merge-conflict
       - id: end-of-file-fixer

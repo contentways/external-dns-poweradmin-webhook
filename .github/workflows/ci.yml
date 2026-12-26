@@ -53,8 +53,24 @@ jobs:
         if: failure()
         run: tail -n 100 _e2e/*.log
 
+  chart-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Regenerate the parameter table and values schema
+        run: make chart-readme
+      - name: Fail on drift
+        run: git diff --exit-code -- deploy/charts/
+
   # ExternalDNS from its Helm chart with the webhook as sidecar, in kind.
   kind:
+    strategy:
+      fail-fast: false
+      matrix:
+        helm: [v3.22.1, v4.3.1]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -62,7 +78,14 @@ jobs:
         run: bash .github/install-pdns.sh
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         with:
-          version: v4.3.1
+          version: ${{ matrix.helm }}
+      - name: Lint and package the chart
+        run: |
+          make chart-lint
+          helm package deploy/charts/external-dns-poweradmin-webhook --destination .dist
+          helm template external-dns .dist/*.tgz > .dist/rendered.yaml
+          version="$(awk '/^appVersion:/ {print $2}' deploy/charts/external-dns-poweradmin-webhook/Chart.yaml)"
+          grep -F "image: ghcr.io/contentways/external-dns-poweradmin-webhook:$version" .dist/rendered.yaml
       - uses: helm/kind-action@1544676c07bb3570fcb70166beaa07c4528fd4aa # v1.15.1
       - name: Start Poweradmin and PowerDNS
         run: E2E_DIR=_e2e PA_LISTEN=0.0.0.0 hack/e2e/up.sh
@@ -75,6 +98,8 @@ jobs:
           set -a && . _e2e/env && set +a
           # pods reach the runner through the gateway of the kind network
           gateway="$(docker network inspect kind -f '{{range .IPAM.Config}}{{.Gateway}} {{end}}' | tr ' ' '\n' | awk '/^[0-9.]+$/ && !seen++')"
+          packages=(.dist/*.tgz)
+          export CHART="${packages[0]}"
           POWERADMIN_CLUSTER_URL="http://$gateway:8080" TAG=ci hack/e2e/kind.sh
       - name: Logs
         if: failure()

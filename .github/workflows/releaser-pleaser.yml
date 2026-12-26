@@ -22,8 +22,10 @@ jobs:
           token: ${{ github.token }}
           owner: Contentways
           repo: external-dns-poweradmin-webhook
-          # the image tag in the example values follows the release
-          extra-files: deploy/external-dns-values.yaml
+          extra-files: |
+            deploy/external-dns-values.yaml
+            deploy/charts/external-dns-poweradmin-webhook/Chart.yaml
+            deploy/charts/external-dns-poweradmin-webhook/values.yaml
 
   publish-release:
     needs: releaser-pleaser

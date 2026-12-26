@@ -1,0 +1,35 @@
+apiVersion: v2
+name: external-dns-poweradmin-webhook
+description: ExternalDNS with the Poweradmin webhook sidecar.
+type: application
+# version and appVersion follow the webhook release (releaser-pleaser updates them in the release PR)
+version: 1.1.0 # x-releaser-pleaser-version
+appVersion: 1.1.0 # x-releaser-pleaser-version
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/contentways/external-dns-poweradmin-webhook
+icon: https://raw.githubusercontent.com/poweradmin/poweradmin/master/assets/logo.png
+sources:
+  - https://github.com/contentways/external-dns-poweradmin-webhook/tree/main/deploy/charts/external-dns-poweradmin-webhook
+keywords:
+  - external-dns
+  - poweradmin
+  - powerdns
+maintainers:
+  - name: Patrick Omland
+    email: info@contentways.org
+    url: https://github.com/pomland-94
+dependencies:
+  - name: common
+    version: 1.x.x
+    repository: file://../common
+    tags:
+      - contentways-common
+  - name: external-dns
+    version: 1.24.0
+    repository: https://kubernetes-sigs.github.io/external-dns/
+annotations:
+  category: Networking
+  licenses: Apache-2.0
+  images: |
+    - name: external-dns-poweradmin-webhook
+      image: ghcr.io/contentways/external-dns-poweradmin-webhook:1.1.0

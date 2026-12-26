@@ -1,0 +1,78 @@
+{
+    "title": "Chart Values",
+    "type": "object",
+    "properties": {
+        "external-dns": {
+            "type": "object",
+            "properties": {
+                "provider": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Provider used by ExternalDNS",
+                            "default": "webhook",
+                            "enum": [
+                                "webhook"
+                            ]
+                        },
+                        "webhook": {
+                            "type": "object",
+                            "properties": {
+                                "env": {
+                                    "type": "array",
+                                    "description": "Complete environment list including the API key Secret reference",
+                                    "default": "[]",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "name"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "domainFilters": {
+                    "type": "array",
+                    "description": "DNS zones managed by ExternalDNS",
+                    "default": [
+                        "example.com"
+                    ],
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "sources": {
+                    "type": "array",
+                    "description": "Kubernetes sources watched by ExternalDNS",
+                    "default": [
+                        "service",
+                        "ingress"
+                    ],
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "registry": {
+                    "type": "string",
+                    "description": "Ownership registry",
+                    "default": "txt"
+                },
+                "txtOwnerId": {
+                    "type": "string",
+                    "description": "Stable, unique owner of the DNS records",
+                    "default": "my-cluster",
+                    "minLength": 1
+                },
+                "policy": {
+                    "type": "string",
+                    "description": "Reconciliation policy",
+                    "default": "upsert-only"
+                }
+            }
+        }
+    }
+}

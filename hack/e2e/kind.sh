@@ -10,7 +10,7 @@ set -euo pipefail
 : "${POWERADMIN_API_KEY:?}" "${POWERADMIN_ZONE:?}" "${POWERADMIN_DNS_SERVER:?}"
 IMAGE="${IMAGE:-ghcr.io/contentways/external-dns-poweradmin-webhook}"
 TAG="${TAG:-dev}"
-CHART_VERSION="${CHART_VERSION:-1.23.0}"
+CHART="${CHART:-deploy/charts/external-dns-poweradmin-webhook}"
 NS=external-dns
 HOST="svc.$POWERADMIN_ZONE"
 dns_host="${POWERADMIN_DNS_SERVER%:*}"
@@ -44,37 +44,40 @@ kubectl -n "$NS" create secret generic poweradmin-api-key --from-literal=api-key
 overrides="$(mktemp)"
 trap 'status=$?; rm -f "$overrides"; [ $status -eq 0 ] || logs; exit $status' EXIT
 cat > "$overrides" <<YAML
-provider:
-  webhook:
-    image:
-      repository: $IMAGE
-      tag: $TAG
-      pullPolicy: Never
-    env:
-      - name: POWERADMIN_URL
-        value: $POWERADMIN_CLUSTER_URL
-      - name: POWERADMIN_API_KEY
-        valueFrom:
-          secretKeyRef:
-            name: poweradmin-api-key
-            key: api-key
-      - name: DOMAIN_FILTER
-        value: $POWERADMIN_ZONE
-      - name: DRY_RUN
-        value: "false"
-      - name: LOG_LEVEL
-        value: debug
-domainFilters:
-  - $POWERADMIN_ZONE
-policy: sync
-txtOwnerId: e2e
-interval: 5s
-extraArgs:
-  - --publish-internal-services
+external-dns:
+  provider:
+    webhook:
+      image:
+        repository: $IMAGE
+        tag: $TAG
+        pullPolicy: Never
+      env:
+        - name: POWERADMIN_URL
+          value: $POWERADMIN_CLUSTER_URL
+        - name: POWERADMIN_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: poweradmin-api-key
+              key: api-key
+        - name: DOMAIN_FILTER
+          value: $POWERADMIN_ZONE
+        - name: DRY_RUN
+          value: "false"
+        - name: LOG_LEVEL
+          value: debug
+  domainFilters:
+    - $POWERADMIN_ZONE
+  policy: sync
+  txtOwnerId: e2e
+  interval: 5s
+  extraArgs:
+    - --publish-internal-services
 YAML
 
-helm upgrade --install external-dns external-dns --repo https://kubernetes-sigs.github.io/external-dns/ \
-  --version "$CHART_VERSION" --namespace "$NS" -f deploy/external-dns-values.yaml -f "$overrides" \
+if [ -d "$CHART" ]; then
+  make chart-deps CHART="$CHART"
+fi
+helm upgrade --install external-dns "$CHART" --namespace "$NS" -f "$overrides" \
   --wait --timeout 3m
 
 kubectl -n default apply -f - <<YAML

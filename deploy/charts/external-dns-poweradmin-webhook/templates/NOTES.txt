@@ -1,0 +1,7 @@
+{{- $dns := index .Values "external-dns" -}}
+{{- $namespace := include "common.names.namespace" . -}}
+ExternalDNS with Poweradmin is installed in {{ $namespace }}.
+Check the webhook logs before enabling writes:
+  kubectl -n {{ $namespace }} logs -l app.kubernetes.io/instance={{ .Release.Name }} -c webhook
+TXT owner: {{ $dns.txtOwnerId }}
+Policy: {{ $dns.policy }}
