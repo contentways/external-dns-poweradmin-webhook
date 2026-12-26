@@ -1,5 +1,5 @@
 // Copyright (c) 2026 contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package fakeapi is an in-memory Poweradmin API v2 for tests: zone listing
 // and the RRset endpoints, with an API key and optionally quoted TXT contents.

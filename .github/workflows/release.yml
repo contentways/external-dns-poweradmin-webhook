@@ -23,6 +23,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
+          labels: org.opencontainers.image.licenses=Apache-2.0
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=semver,pattern={{version}}

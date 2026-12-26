@@ -1,5 +1,5 @@
 // Copyright (c) 2026 contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Command webhook is an ExternalDNS webhook provider for Poweradmin.
 package main

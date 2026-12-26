@@ -1,5 +1,5 @@
 // Copyright (c) 2026 contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package provider implements an ExternalDNS provider on top of the Poweradmin
 // API v2. Records are read and written as RRsets, addressed by name and type,
