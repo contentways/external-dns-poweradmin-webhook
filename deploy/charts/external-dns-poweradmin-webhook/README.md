@@ -23,3 +23,7 @@ Keep the API key in a Secret in the release namespace. Start with `DRY_RUN=true`
 | `external-dns.registry`                         | Ownership registry                                               | `txt`                   |
 | `external-dns.txtOwnerId`                       | Stable, unique owner of the DNS records                          | `my-cluster`            |
 | `external-dns.policy`                           | Reconciliation policy                                            | `upsert-only`           |
+
+## License
+
+The chart and webhook are licensed under the [Apache License 2.0](LICENSE).

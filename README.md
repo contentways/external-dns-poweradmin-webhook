@@ -152,7 +152,7 @@ merging it tags the release, and the release workflow pushes the image for `linu
 
 ## License
 
-MIT, see [LICENSE.md](LICENSE.md).
+[Apache License 2.0](LICENSE.md)
 
 ## Monitoring
 
