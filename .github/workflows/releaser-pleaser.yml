@@ -2,18 +2,14 @@ name: Releaser-pleaser
 on:
   push:
     branches: [main]
-  pull_request_target:
-    types:
-      - edited
-      - labeled
-      - unlabeled
+  workflow_dispatch:
 permissions: {}
 concurrency:
-  group: releaser-pleaser
-  cancel-in-progress: true
+  group: releaser-pleaser-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   releaser-pleaser:
-    if: github.repository == 'contentways/external-dns-poweradmin-webhook'
+    if: github.repository == 'contentways/external-dns-poweradmin-webhook' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
       issues: write

@@ -122,3 +122,12 @@ func TestHealth(t *testing.T) {
 		t.Errorf("/healthz with a rejected key = %d", s)
 	}
 }
+
+func TestMetricsEndpoint(t *testing.T) {
+	f := fakeapi.New(t, "example.com")
+	w := httptest.NewRecorder()
+	healthHandler(newTestProvider(t, f)).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if w.Code != http.StatusOK || w.Body.Len() == 0 {
+		t.Fatalf("metrics status %d", w.Code)
+	}
+}

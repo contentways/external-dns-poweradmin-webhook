@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"log/slog"
 	"net/http"
 	"os"
@@ -53,6 +54,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	httpClient.Transport = provider.InstrumentTransport(httpClient.Transport)
 	client, err := poweradmin.NewClient(
 		poweradmin.WithBaseURL(cfg.BaseURL),
 		poweradmin.WithAPIKey(cfg.APIKey),
@@ -123,6 +125,7 @@ func webhookHandler(p *provider.Provider) http.Handler {
 // /readyz only while Poweradmin accepts the API key.
 func healthHandler(p *provider.Provider) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
