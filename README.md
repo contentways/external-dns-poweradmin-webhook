@@ -93,9 +93,9 @@ All settings are environment variables of the webhook container.
 | `POWERADMIN_TIMEOUT`              | `30s`            | Timeout of a single Poweradmin request                                      |
 | `DOMAIN_FILTER`                   | all zones        | Comma-separated zones to manage; keep in sync with ExternalDNS' `domainFilters` |
 | `EXCLUDE_DOMAIN_FILTER`           |                  | Comma-separated zones or subdomains that are never touched                  |
-| `DEFAULT_TTL`                     | `300`            | TTL of records whose source sets none                                       |
+| `DEFAULT_TTL`                     | `60`             | TTL for new records without an explicit TTL                                       |
 | `ZONE_CACHE_TTL`                  | `5m`             | How long the list of zones is reused; new zones show up after this time     |
-| `DRY_RUN`                         | `false`          | Log the changes instead of applying them                                    |
+| `DRY_RUN`                         | `true`           | Log the changes instead of applying them                                    |
 | `WEBHOOK_ADDRESS`                 | `127.0.0.1:8888` | Listen address of the webhook API                                           |
 | `HEALTH_ADDRESS`                  | `:8080`          | Listen address of `/healthz` and `/readyz`                                  |
 | `LOG_LEVEL`                       | `info`           | `debug`, `info`, `warn` or `error`                                          |
@@ -146,3 +146,16 @@ merging it tags the release, and the release workflow pushes the image for `linu
 ## License
 
 MIT, see [LICENSE.md](LICENSE.md).
+
+## Monitoring
+
+Scrape `/metrics` on the health listener.
+`poweradmin_external_dns_operations_total` counts actions by result.
+`poweradmin_external_dns_api_request_duration_seconds` measures HTTP response latency by method and status code.
+
+## Concurrent changes
+
+The webhook serializes writes within one process and checks deletes and updates
+with an UpdateOld endpoint against live targets and explicit TTLs. Conflicting
+creates fail. These checks cannot prevent a write between GET and PUT. Use one
+writer per RRset and separate ownership TXT records from ACME challenges.

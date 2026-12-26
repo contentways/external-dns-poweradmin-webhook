@@ -47,6 +47,7 @@ type Provider struct {
 	log    *slog.Logger
 	now    func() time.Time
 
+	writeMu    sync.Mutex
 	mu         sync.Mutex
 	zones      []zone
 	zonesUntil time.Time
@@ -149,16 +150,24 @@ func (p *Provider) ApplyChanges(ctx context.Context, changes *plan.Changes) erro
 		return err
 	}
 
-	// UpdateOld needs no handling: an update replaces the whole RRset.
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+	key := func(ep *endpoint.Endpoint) string {
+		return normalize(ep.DNSName) + " " + strings.ToUpper(ep.RecordType)
+	}
+	old := make(map[string]*endpoint.Endpoint)
+	for _, ep := range changes.UpdateOld {
+		old[key(ep)] = ep
+	}
 	var errs []error
 	for _, ep := range changes.Delete {
-		errs = append(errs, p.apply(ctx, zones, "delete", ep))
+		errs = append(errs, p.apply(ctx, zones, "delete", ep, ep))
 	}
 	for _, ep := range changes.UpdateNew {
-		errs = append(errs, p.apply(ctx, zones, "update", ep))
+		errs = append(errs, p.apply(ctx, zones, "update", ep, old[key(ep)]))
 	}
 	for _, ep := range changes.Create {
-		errs = append(errs, p.apply(ctx, zones, "create", ep))
+		errs = append(errs, p.apply(ctx, zones, "create", ep, nil))
 	}
 	return errors.Join(errs...)
 }
@@ -166,7 +175,8 @@ func (p *Provider) ApplyChanges(ctx context.Context, changes *plan.Changes) erro
 // apply sets the enabled records of the endpoint's RRset to its targets, or
 // removes them for "delete". Disabled records, which ExternalDNS does not
 // see, are kept.
-func (p *Provider) apply(ctx context.Context, zones []zone, action string, ep *endpoint.Endpoint) error {
+func (p *Provider) apply(ctx context.Context, zones []zone, action string, ep, expected *endpoint.Endpoint) (err error) {
+	defer func() { observe(action, err, p.opts.DryRun) }()
 	deleting := action == "delete"
 	name, recordType := normalize(ep.DNSName), strings.ToUpper(ep.RecordType)
 	log := p.log.With("action", action, "name", name, "type", recordType)
@@ -188,6 +198,9 @@ func (p *Provider) apply(ctx context.Context, zones []zone, action string, ep *e
 
 	var records []poweradmin.RRSetRecord
 	if !deleting {
+		if len(ep.Targets) == 0 {
+			return fmt.Errorf("%s %s: empty targets", name, recordType)
+		}
 		for _, t := range ep.Targets {
 			rec, err := toRecord(recordType, t)
 			if err != nil {
@@ -205,6 +218,22 @@ func (p *Provider) apply(ctx context.Context, zones []zone, action string, ep *e
 		return fmt.Errorf("reading %s %s in zone %s: %w", name, recordType, z.name, err)
 	}
 
+	var visible *endpoint.Endpoint
+	if current != nil {
+		visible = toEndpoint(z.name, current)
+	}
+	if deleting && visible == nil {
+		return nil
+	}
+	if action == "create" && visible != nil {
+		if matchesPlan(visible, ep) {
+			return nil
+		}
+		return fmt.Errorf("%s %s already exists, refresh plan", name, recordType)
+	}
+	if expected != nil && !matchesPlan(visible, expected) {
+		return fmt.Errorf("%s %s changed, refresh plan", name, recordType)
+	}
 	ttl := p.opts.DefaultTTL
 	if !deleting && ep.RecordTTL.IsConfigured() {
 		ttl = int(ep.RecordTTL)
@@ -309,4 +338,15 @@ func isAccessDenied(err error) bool {
 	var apiErr *poweradmin.APIError
 	return errors.As(err, &apiErr) &&
 		(apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden)
+}
+
+func matchesPlan(actual, expected *endpoint.Endpoint) bool {
+	if actual == nil || (expected.RecordTTL.IsConfigured() && actual.RecordTTL != expected.RecordTTL) {
+		return false
+	}
+	targets := slices.Clone(expected.Targets)
+	for i, t := range targets {
+		targets[i] = canonicalTarget(actual.RecordType, t)
+	}
+	return actual.Targets.Same(targets)
 }

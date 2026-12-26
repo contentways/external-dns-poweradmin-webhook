@@ -361,3 +361,20 @@ func TestApplyChangesDryRun(t *testing.T) {
 		t.Error("dry run changed records")
 	}
 }
+
+func TestStalePlan(t *testing.T) {
+	f := fakeapi.New(t, "example.com")
+	name := "old.example.com"
+	f.Seed(1, fakeapi.RRSet{Name: name, Type: "A", TTL: 60, Records: []fakeapi.Record{rec("192.0.2.1")}})
+	p := newProvider(t, f, Options{DefaultTTL: 60})
+	stale := []*endpoint.Endpoint{endpoint.NewEndpoint(name, "A", "192.0.2.2")}
+	for _, changes := range []*plan.Changes{{Delete: stale}, {Create: stale}, {UpdateOld: stale, UpdateNew: []*endpoint.Endpoint{endpoint.NewEndpoint(name, "A", "192.0.2.3")}}, {UpdateNew: []*endpoint.Endpoint{endpoint.NewEndpoint(name, "A")}}} {
+		if err := p.ApplyChanges(t.Context(), changes); err == nil {
+			t.Error("accepted unsafe plan")
+		}
+		rr, ok := f.Get(1, name, "A")
+		if !ok || len(rr.Records) != 1 || rr.Records[0].Content != "192.0.2.1" {
+			t.Fatal("changed live record")
+		}
+	}
+}
