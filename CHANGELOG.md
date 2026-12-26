@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.2.0](https://github.com/contentways/external-dns-poweradmin-webhook/releases/tag/v1.2.0)
+
+### Features
+
+- package ExternalDNS and the Poweradmin sidecar as a Helm chart
+
 ## [v1.1.0](https://github.com/contentways/external-dns-poweradmin-webhook/releases/tag/v1.1.0)
 
 ### Features
