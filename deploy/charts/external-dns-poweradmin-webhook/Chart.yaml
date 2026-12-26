@@ -3,8 +3,8 @@ name: external-dns-poweradmin-webhook
 description: ExternalDNS with the Poweradmin webhook sidecar.
 type: application
 # version and appVersion follow the webhook release (releaser-pleaser updates them in the release PR)
-version: 1.1.0 # x-releaser-pleaser-version
-appVersion: 1.1.0 # x-releaser-pleaser-version
+version: 1.2.0 # x-releaser-pleaser-version
+appVersion: 1.2.0 # x-releaser-pleaser-version
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/contentways/external-dns-poweradmin-webhook
 icon: https://raw.githubusercontent.com/poweradmin/poweradmin/master/assets/logo.png
