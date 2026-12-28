@@ -86,6 +86,23 @@ jobs:
           helm template external-dns .dist/*.tgz > .dist/rendered.yaml
           version="$(awk '/^appVersion:/ {print $2}' deploy/charts/external-dns-poweradmin-webhook/Chart.yaml)"
           grep -F "image: ghcr.io/contentways/external-dns-poweradmin-webhook:$version" .dist/rendered.yaml
+      - name: Set schema cache week
+        run: echo "SCHEMA_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/schemas
+          key: kubeconform-v0.8.0-${{ env.SCHEMA_WEEK }}-${{ hashFiles('deploy/charts/**', '.github/validate-schemas.sh') }}
+      - name: Validate rendered manifests
+        env:
+          SCHEMA_CACHE: ${{ runner.temp }}/schemas
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --retry-all-errors --max-time 60 -o "$RUNNER_TEMP/kubeconform.tar.gz" \
+            https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  $RUNNER_TEMP/kubeconform.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP" kubeconform
+          export PATH="$RUNNER_TEMP:$PATH"
+          .github/validate-schemas.sh .dist/rendered.yaml
       - uses: helm/kind-action@1544676c07bb3570fcb70166beaa07c4528fd4aa # v1.15.1
       - name: Start Poweradmin and PowerDNS
         run: E2E_DIR=_e2e PA_LISTEN=0.0.0.0 hack/e2e/up.sh
