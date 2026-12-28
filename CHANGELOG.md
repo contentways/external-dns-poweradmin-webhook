@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.2.1](https://github.com/contentways/external-dns-poweradmin-webhook/releases/tag/v1.2.1)
+
+### Bug Fixes
+
+- **deps**: release poweradmin-go v5.0.0 and guard runtime dependency updates (#12)
+
 ## [v1.2.0](https://github.com/contentways/external-dns-poweradmin-webhook/releases/tag/v1.2.0)
 
 ### Features
