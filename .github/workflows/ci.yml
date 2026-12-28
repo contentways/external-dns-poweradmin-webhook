@@ -79,6 +79,13 @@ jobs:
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         with:
           version: ${{ matrix.helm }}
+      # Hash the chart sources before Helm creates timestamped dependency archives.
+      - name: Set schema cache week
+        run: echo "SCHEMA_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/schemas
+          key: kubeconform-v0.8.0-${{ env.SCHEMA_WEEK }}-${{ hashFiles('deploy/charts/**', '.github/validate-schemas.sh') }}
       - name: Lint and package the chart
         run: |
           make chart-lint
@@ -86,12 +93,6 @@ jobs:
           helm template external-dns .dist/*.tgz > .dist/rendered.yaml
           version="$(awk '/^appVersion:/ {print $2}' deploy/charts/external-dns-poweradmin-webhook/Chart.yaml)"
           grep -F "image: ghcr.io/contentways/external-dns-poweradmin-webhook:$version" .dist/rendered.yaml
-      - name: Set schema cache week
-        run: echo "SCHEMA_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}/schemas
-          key: kubeconform-v0.8.0-${{ env.SCHEMA_WEEK }}-${{ hashFiles('deploy/charts/**', '.github/validate-schemas.sh') }}
       - name: Validate rendered manifests
         env:
           SCHEMA_CACHE: ${{ runner.temp }}/schemas
