@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"sigs.k8s.io/external-dns/endpoint"
 )
 

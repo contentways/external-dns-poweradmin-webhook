@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"golang.org/x/sync/errgroup"
 	"sigs.k8s.io/external-dns/provider/webhook/api"
 
