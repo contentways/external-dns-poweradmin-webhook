@@ -3,7 +3,7 @@ module github.com/contentways/external-dns-poweradmin-webhook
 go 1.27.0
 
 require (
-	github.com/contentways/poweradmin-go/v4 v4.2.1
+	github.com/contentways/poweradmin-go/v5 v5.0.0
 	github.com/prometheus/client_golang v1.24.1
 	golang.org/x/sync v0.24.0
 	sigs.k8s.io/external-dns v0.23.0
