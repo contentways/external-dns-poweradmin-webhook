@@ -166,3 +166,13 @@ The webhook serializes writes within one process and checks deletes and updates
 with an UpdateOld endpoint against live targets and explicit TTLs. Conflicting
 creates fail. These checks cannot prevent a write between GET and PUT. Use one
 writer per RRset and separate ownership TXT records from ACME challenges.
+
+## Dependency releases
+
+Use `fix(deps): upgrade <module> to <version>` for runtime updates and
+squash with the PR title as the commit subject. This triggers a patch
+release proposal. Use `feat:` or a breaking change when appropriate.
+For test-only or tooling updates, use `chore(deps-dev):`.
+
+The PR title workflow checks new and updated Go module versions used by
+the webhook binary. It excludes dependencies used only by tests or tools.
